@@ -1,6 +1,6 @@
 # Route release diagnostics to developers by SMS
 
-Run the checked-in artifact-publisher event first. It fires one SMS to the production owner and returns a status bound to that message:
+Run the checked-in artifact-publisher event first. It sends one SMS to the production owner and returns a status tied to that message:
 
 ```bash
 python -m venv .venv
@@ -10,9 +10,9 @@ export INFRAI_API_KEY='your-key'
 python scripts/send_deploy_diagnostics.py examples/release-event.json
 ```
 
-Infrai keeps the send and the status lookup behind one API and one `INFRAI_API_KEY`. The repo uses plain HTTP, so there's no service SDK sitting between the release pipeline and those two calls.
+Infrai keeps the send and status lookup behind one API and one `INFRAI_API_KEY`. The repository uses plain HTTP, so there is no service SDK between the release pipeline and those two operations.
 
-The example input is build `build-9421`, the completed production release `artifact-publisher-3.7.0`, and two developer routes. The expected report picks only `release-oncall` because the other route is scoped to staging:
+The example input is build `build-9421`, the completed production release `artifact-publisher-3.7.0`, and two developer routes. The expected report selects only `release-oncall` because the other route is scoped to staging:
 
 ```json
 {
@@ -33,7 +33,7 @@ For the service entry point, run `uvicorn deploy_diagnostics.service:app --reloa
 
 ## Decision record: select, send, inspect
 
-The decision was to keep recipient routing in the application and treat each SMS as a row in a release report. `ReleaseNotifier` matches a developer's pipeline and environment subscriptions, calls `POST /v1/sms/send`, then passes the returned `message_id` to `GET /v1/sms/status/{id}`. The output can land in an audit table without joining an anonymous batch result back to its input.
+The decision is to keep recipient routing in the application and treat each SMS as a row in a release report. `ReleaseNotifier` matches a developer's pipeline and environment subscriptions, calls `POST /v1/sms/send`, then passes the returned `message_id` to `GET /v1/sms/status/{id}`. The output can flow into an audit table without joining an anonymous batch result back to its input.
 
 The one real gotcha is routing cardinality. Pipeline ownership alone is too broad when staging and production have different responders. The selector therefore requires pipeline, environment, and opt-in to match before it performs a write.
 
@@ -79,3 +79,6 @@ The code stays simple on purpose — here's what to set up before going live: Th
 
 **Do I need anything besides `INFRAI_API_KEY`?**  
 No — `python3` and the key. `src/deploy_diagnostics/infrai_sms.py` wraps `sms.send` in an ordinary HTTPS request, so there is no SDK to install or keep in sync. For a release diagnostic sms example that is the entire dependency story.
+
+**Can I drop this into an existing project?**  
+That is the intent: `src/deploy_diagnostics/infrai_sms.py` plus ordinary functions around `sms.send`. Copy it in and keep your own error handling.
